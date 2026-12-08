@@ -12,18 +12,12 @@
 // photo header (Homepage hero treatment); pages without just get a
 // plain title/subheading block.
 //
-// The Contact Us page (slug "contact-us", renamed 2026-09 from "About
-// Us" — same document, same content, just a new name/URL per a direct
-// change request) additionally gets a "Meet the Team" section appended
-// after the body copy — the office staff pool
-// (author.ts's isOfficeStaff flag) as an "HQ" group, followed by each
-// Region's own agronomist roster (getAllRegionsWithTeams() — the same
-// query the old standalone /regions page used) as its own labeled
-// group. Same EmployeeCard/EmployeeGrid throughout. Special-cased by
-// slug rather than a generic "team section" content-builder block:
-// there's exactly one page that needs this today, so a bespoke toggle
-// here is simpler than a new Sanity object type an editor would have
-// to know to add.
+// The Contact Us page (slug "contact-us") gets the generic contact
+// form (ContactForm.astro → info@redoxgrows.com) after the body copy.
+// It used to show a "Meet the Team" roster (office staff + per-Region
+// agronomists, EmployeeGrid/SectionNav); removed 2026-12 at Curtis's
+// request — the author/region data is still in Sanity in case it comes
+// back, and the rendering is in git history before this change.
 //
 // The Agriculture and Turf landing pages (slugs "agriculture"/"turf")
 // get the same special-case treatment for their own reason — a
@@ -39,8 +33,6 @@ import {
   getAllCollections,
   getAllProducts,
   getAllPageSlugs,
-  getAllRegionsWithTeams,
-  getOfficeStaff,
   getPage,
   getTestimonialsByMarket,
 } from '../lib/queries'
@@ -52,10 +44,9 @@ import { marketPalette } from '../lib/color'
 import { buildTextureVars } from '../lib/texture'
 import { onMissingPortableTextComponent, portableTextComponents } from '../lib/portableTextComponents'
 import HomeSections from '../components/home/HomeSections.astro'
-import EmployeeGrid from '../components/people/EmployeeGrid.astro'
 import CollectionShowcase from '../components/products/CollectionShowcase.astro'
 import TestimonialCarousel from '../components/testimonials/TestimonialCarousel.astro'
-import SectionNav, { type SectionNavItem } from '../components/ui/SectionNav.astro'
+import ContactForm from '../components/forms/ContactForm.astro'
 import ScrollIndicator from '../components/ui/ScrollIndicator.astro'
 import '../styles/texture-surface.css'
 
@@ -99,13 +90,7 @@ const marketSpectrum = topoHero
   ? productSpectrum((await getAllProducts()).filter((p) => p.markets?.includes(slug as 'agriculture' | 'turf')).map((p) => p.primaryColor))
   : []
 
-const officeStaff = slug === 'contact-us' ? await getOfficeStaff() : []
-const regionTeams = slug === 'contact-us' ? await getAllRegionsWithTeams() : []
-const regionNavItems: SectionNavItem[] = regionTeams.map((region) => ({
-  id: `team-${region.slug}`,
-  label: region.title,
-  count: region.team?.length ?? 0,
-}))
+const isContact = slug === 'contact-us'
 
 const marketCatalog =
   slug === 'agriculture' ? '/agriculture/products' : slug === 'turf' ? '/turf/products' : null
@@ -170,7 +155,7 @@ const testimonialsHeading = slug === 'turf' ? 'What Turf Professionals Are Sayin
   )}
 
   {page.body && page.body.length > 0 && (
-    <div class:list={['body', { 'body--tight': officeStaff.length > 0 || regionTeams.length > 0 || marketCatalog !== null || testimonials.length > 0 }]}>
+    <div class:list={['body', { 'body--tight': isContact || marketCatalog !== null || testimonials.length > 0 }]}>
       <PortableText
         value={page.body}
         components={portableTextComponents}
@@ -190,46 +175,7 @@ const testimonialsHeading = slug === 'turf' ? 'What Turf Professionals Are Sayin
     </section>
   )}
 
-  {(officeStaff.length > 0 || regionTeams.length > 0) && (
-    <section class="team" id="team">
-      <div class="team__inner">
-        <h2>Meet the Team</h2>
-
-        {/* Region navigation (HQ deliberately left out — it's for
-            customers finding their local agronomist). Same shared
-            SectionNav as the product catalogs. */}
-        <div class:list={['team__layout', { 'team__layout--with-nav': regionNavItems.length > 1 }]}>
-        {regionNavItems.length > 1 && (
-          <SectionNav
-            items={regionNavItems}
-            label="Agronomist regions"
-            title="Regions"
-            countNoun="agronomists"
-            placeholder="Choose a region"
-          />
-        )}
-        <div class="team__groups">
-
-        {officeStaff.length > 0 && (
-          <div class="team__group" id="team-hq">
-            <h3 class="team__group-heading">HQ</h3>
-            <hr class="team__group-rule" />
-            <EmployeeGrid team={officeStaff} groupKey="hq" />
-          </div>
-        )}
-
-        {regionTeams.map((region, regionIndex) => (
-          <div class="team__group" id={`team-${region.slug}`} tabindex="-1">
-            <h3 class="team__group-heading">{region.title} Agronomists</h3>
-            <hr class="team__group-rule" />
-            <EmployeeGrid team={region.team ?? []} groupKey={region.slug} groupIndex={regionIndex} emptyMessage={`No ${region.title} agronomists assigned yet.`} />
-          </div>
-        ))}
-        </div>
-        </div>
-      </div>
-    </section>
-  )}
+  {isContact && <ContactForm />}
 
   {marketCatalog && (
     <section class="showcase-section">
@@ -493,7 +439,7 @@ const testimonialsHeading = slug === 'turf' ? 'What Turf Professionals Are Sayin
     text-decoration: underline;
   }
 
-  /* A "Meet the Team" or Performance System section follows — its own
+  /* A contact form or Performance System section follows — its own
    * top padding already provides the gap, so the body's large closing
    * padding here would just double it up. */
   .body--tight {
@@ -520,86 +466,6 @@ const testimonialsHeading = slug === 'turf' ? 'What Turf Professionals Are Sayin
     color: var(--color-text-primary);
     margin-bottom: var(--space-10);
     text-align: center;
-  }
-
-  /* ── Meet the Team (Contact Us only) ───────────────────────────── */
-  .team {
-    padding: var(--space-8) 0 var(--space-24);
-  }
-
-  .team__inner {
-    max-width: var(--content-width);
-    margin: 0 auto;
-    padding: 0 var(--space-6);
-  }
-
-  .team h2 {
-    font-family: var(--font-serif);
-    font-weight: var(--font-normal);
-    font-size: var(--text-display-sm);
-    line-height: var(--leading-tight);
-    letter-spacing: -0.01em;
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-10);
-  }
-
-  /* HQ, then one group per Region (e.g. "West Agronomists") — each its
-   * own heading + rule, same divider language GroupedRegionRoster.astro
-   * used on the old standalone /regions page. */
-  .team__group {
-    margin-bottom: var(--space-16);
-    /* The header is position: fixed and floats over content — without
-     * this, jumping straight to a group anchor (#team-west etc.) tucks
-     * its heading right behind the header instead of below it. Same
-     * pattern as GroupedRegionRoster.astro/GroupedProductCatalog.astro's
-     * own anchors, minus their sticky-subnav term since this page has
-     * no jump nav of its own. */
-    scroll-margin-top: calc(var(--header-space) + var(--space-4));
-  }
-
-  .team__group:last-child {
-    margin-bottom: 0;
-  }
-
-  .team__group:focus {
-    outline: none;
-  }
-
-  /* Region side rail beside the roster on desktop (same layout as the
-   * product catalogs); below 1024px SectionNav becomes a sticky picker
-   * above the roster instead. */
-  .team__layout--with-nav {
-    display: grid;
-    grid-template-columns: 200px minmax(0, 1fr);
-    gap: var(--space-12);
-    align-items: start;
-  }
-
-  /* The rail takes ~250px, so the 3-up roster gets too narrow for the
-   * cards' Email/Call buttons until the viewport is wide enough. */
-  @media (min-width: 1024px) and (max-width: 1279px) {
-    .team__layout--with-nav :global(.grid) {
-      grid-template-columns: repeat(2, 1fr);
-    }
-  }
-
-  @media (max-width: 1023px) {
-    .team__layout--with-nav {
-      display: block;
-    }
-  }
-
-  .team__group-heading {
-    font-family: var(--font-serif);
-    font-weight: var(--font-normal);
-    font-size: var(--text-2xl);
-    color: var(--color-text-primary);
-  }
-
-  .team__group-rule {
-    margin: var(--space-4) 0 var(--space-8);
-    border: none;
-    border-top: 2px solid var(--color-green);
   }
 
   /* ── Performance System showcase + CTA (Agriculture/Turf only) ── */

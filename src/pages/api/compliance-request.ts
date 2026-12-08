@@ -10,8 +10,10 @@
 // - "account-deletion": the Google Play Store account/data deletion
 //   request form (src/pages/account-management.astro) — a real Play
 //   Store listing requirement, not optional content.
+// - "contact": the generic Contact Us form (ContactForm.astro), which
+//   goes to the same info@redoxgrows.com inbox.
 //
-// Both send a plain email via Microsoft Graph (src/lib/graphMail.ts)
+// All three send a plain email via Microsoft Graph (src/lib/graphMail.ts)
 // to a fixed compliance contact rather than a Studio-configurable
 // recipient — Curtis's direct answer was "same as info@redoxgrows.com"
 // (the address already published as the contact in the Privacy Policy
@@ -31,6 +33,7 @@ const COMPLIANCE_RECIPIENT = 'info@redoxgrows.com'
 const REQUEST_LABELS: Record<string, string> = {
   'ccpa-opt-out': 'Do Not Sell or Share My Personal Information',
   'account-deletion': 'Google Play Account/Data Deletion Request',
+  contact: 'Website Contact Form',
 }
 
 function json(data: unknown, status: number): Response {
